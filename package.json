@@ -1,6 +1,6 @@
 {
   "name": "@openasy/calendar",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "OpenAsy Calendar: calendars and contacts on the company's own mail server, with invitations, free/busy, rooms and sharing, on Stalwart.",
   "license": "AGPL-3.0-only",

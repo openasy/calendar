@@ -27,7 +27,7 @@ services:
     env_file: [stalwart.env]
 
   mail:
-    image: ghcr.io/openasy/mail:0.1.0
+    image: ghcr.io/openasy/mail:0.2.0
     restart: unless-stopped
     depends_on: [stalwart]
     read_only: true
@@ -50,7 +50,7 @@ services:
       MAIL_STALWART_USER: openasy
 
   calendar:
-    image: ghcr.io/openasy/calendar:0.1.0
+    image: ghcr.io/openasy/calendar:0.2.0
     restart: unless-stopped
     depends_on: [stalwart]
     read_only: true
