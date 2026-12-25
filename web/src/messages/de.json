@@ -9,6 +9,8 @@
     "members": "Mitglieder",
     "signIn": "Anmeldung",
     "apiTokens": "API-Tokens",
+    "auditLog": "Audit-Protokoll",
+    "backups": "Sicherungen",
     "account": "Konto"
   },
   "view": {
@@ -474,6 +476,10 @@
     "signinDetail": "Identitätsanbieter, mit denen man sich anmeldet.",
     "tokens": "API-Tokens",
     "tokensDetail": "Tokens für Skripte; sie lesen nie den Kalender einer Person.",
+    "audit-log": "Audit-Protokoll",
+    "audit-logDetail": "Wer was getan hat und was abgelehnt wurde.",
+    "backups": "Sicherungen",
+    "backupsDetail": "Kopien der Datenbank dieses Produkts und wie man eine wiederherstellt.",
     "signOut": "Abmelden",
     "adminsOnly": "Nur für Admins",
     "askAnAdmin": "Fragen Sie einen Admin von Kalender, wenn Sie dies brauchen."

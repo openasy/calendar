@@ -12,9 +12,34 @@ import {
   useThemePreference,
   type ProductId,
 } from "@openasy/ui";
-import { AccountSettings, AuthGate, MembersSettings, SignInSettings, TokensSettings, useAccountMenu, useAuth, useInstallBrand } from "@openasy/auth/react";
+import {
+  AccountSettings,
+  AuditLog,
+  AuthGate,
+  BackupsSettings,
+  MembersSettings,
+  SignInSettings,
+  TokensSettings,
+  useAccountMenu,
+  useAuth,
+  useInstallBrand,
+} from "@openasy/auth/react";
 import colophon from "virtual:openasy-colophon";
-import { BookUser, CalendarDays, CalendarX, DoorOpen, FileCode, KeyRound, LogIn, LogOut, Share2, UserRound, Users } from "lucide-react";
+import {
+  BookUser,
+  CalendarDays,
+  CalendarX,
+  DatabaseBackup,
+  DoorOpen,
+  FileCode,
+  KeyRound,
+  LogIn,
+  LogOut,
+  ScrollText,
+  Share2,
+  UserRound,
+  Users,
+} from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { api, ApiError, MfaSetupRequired, Unauthorized, type Call, type CalendarSession, type DirectoryList, type ProductLink } from "./api.ts";
 import { CalendarPage } from "./Calendar.tsx";
@@ -26,7 +51,7 @@ import { RoomsPage } from "./Rooms.tsx";
 import { SettingsPage } from "./Settings.tsx";
 import { SharingPage } from "./Sharing.tsx";
 
-const PAGES = ["rooms", "contacts", "sharing", "settings", "account", "members", "signin", "tokens"] as const;
+const PAGES = ["rooms", "contacts", "sharing", "settings", "account", "members", "signin", "tokens", "audit-log", "backups"] as const;
 type Page = "calendar" | (typeof PAGES)[number];
 /** The first path segments that are pages of this UI, for followLinks. */
 export const PATHS = ["calendar", ...PAGES];
@@ -53,7 +78,7 @@ function useApi(): Call {
 }
 
 /** Account, Members, Sign-in and API tokens: the screens come from @openasy/auth. */
-function AdminPage({ page }: { page: "account" | "members" | "signin" | "tokens" }) {
+function AdminPage({ page }: { page: "account" | "members" | "signin" | "tokens" | "audit-log" | "backups" }) {
   const t = useT();
   const { signOut, can } = useAuth();
   if (page !== "account" && !can("admin")) return <EmptyState title={t("admin.adminsOnly")}>{t("admin.askAnAdmin")}</EmptyState>;
@@ -70,7 +95,19 @@ function AdminPage({ page }: { page: "account" | "members" | "signin" | "tokens"
           )
         }
       />
-      {page === "account" ? <AccountSettings /> : page === "members" ? <MembersSettings /> : page === "signin" ? <SignInSettings /> : <TokensSettings />}
+      {page === "account" ? (
+        <AccountSettings />
+      ) : page === "members" ? (
+        <MembersSettings />
+      ) : page === "signin" ? (
+        <SignInSettings />
+      ) : page === "tokens" ? (
+        <TokensSettings />
+      ) : page === "audit-log" ? (
+        <AuditLog />
+      ) : (
+        <BackupsSettings />
+      )}
     </>
   );
 }
@@ -133,6 +170,8 @@ function Product() {
           { id: "members", label: t("nav.members"), icon: Users },
           { id: "signin", label: t("nav.signIn"), icon: LogIn },
           { id: "tokens", label: t("nav.apiTokens"), icon: KeyRound },
+          { id: "audit-log", label: t("nav.auditLog"), icon: ScrollText },
+          { id: "backups", label: t("nav.backups"), icon: DatabaseBackup },
         ]
       : []),
     { id: "account", label: t("nav.account"), icon: UserRound },
@@ -187,7 +226,7 @@ function Product() {
         needsMailbox((s, d) => <SharingPage call={call} session={s} directory={d} />)
       ) : page === "settings" && manager ? (
         <SettingsPage call={call} />
-      ) : page === "account" || page === "members" || page === "signin" || page === "tokens" ? (
+      ) : page === "account" || page === "members" || page === "signin" || page === "tokens" || page === "audit-log" || page === "backups" ? (
         <AdminPage page={page} />
       ) : (
         <EmptyState title={t("admin.adminsOnly")}>{t("admin.askAnAdmin")}</EmptyState>
