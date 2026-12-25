@@ -55,6 +55,28 @@ async function admin(methodCalls: unknown[]): Promise<any[]> {
   return ((await res.json()) as { methodResponses: any[] }).methodResponses;
 }
 
+/** Jane's mailbox in Stalwart itself: Calendar's API gives nobody their mail. */
+async function janesMail(): Promise<Array<{ from?: Array<{ email: string }>; preview: string }>> {
+  const headers = {
+    authorization: `Basic ${Buffer.from(`jane@example.com%openasy-calendar:${SERVICE_PASSWORD}`).toString("base64")}`,
+    "content-type": "application/json",
+  };
+  const MAIL = "urn:ietf:params:jmap:mail";
+  const session = (await (await fetch(`${SW}/jmap/session`, { headers, signal: AbortSignal.timeout(15_000) })).json()) as any;
+  const accountId = session.primaryAccounts[MAIL];
+  const methodCalls = [
+    ["Email/query", { accountId }, "0"],
+    ["Email/get", { accountId, "#ids": { resultOf: "0", name: "Email/query", path: "/ids" }, properties: ["from", "preview"] }, "1"],
+  ];
+  const res = await fetch(`${SW}/jmap/`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ using: ["urn:ietf:params:jmap:core", MAIL], methodCalls }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  return ((await res.json()) as any).methodResponses[1][1].list;
+}
+
 await step("Calendar's setup waits for Mail's first start, then makes its own service account, and runs again", async () => {
   const o = { url: SW, recovery: RECOVERY, user: "openasy-calendar", password: SERVICE_PASSWORD };
   await assert.rejects(setUpStalwart(o), /Mail's/);
@@ -273,8 +295,14 @@ await step("the invitation to the customer goes out by email from the mail serve
       ["x:QueuedMessage/query", {}, "0"],
       ["x:QueuedMessage/get", { "#ids": { resultOf: "0", name: "x:QueuedMessage/query", path: "/ids" } }, "1"],
     ]);
-    assert.ok(q.ids.length > 0, "nothing queued");
-    assert.ok(JSON.stringify(got.list).includes("dana@northwind.test"), JSON.stringify(got.list).slice(0, 300));
+    if (q.ids.length > 0 && JSON.stringify(got.list).includes("dana@northwind.test")) return;
+    // northwind.test does not exist, so the message may already have left the queue: then the mail server has told Jane
+    // that it could not be delivered to the customer.
+    const mail = await janesMail();
+    assert.ok(
+      mail.some((m) => m.from?.[0]?.email.startsWith("MAILER-DAEMON@") && m.preview.includes("<dana@northwind.test>")),
+      `neither queued nor returned: ${JSON.stringify(mail.map((m) => m.preview.slice(0, 80)))}`,
+    );
   });
 });
 
