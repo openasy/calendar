@@ -175,11 +175,16 @@ const participant = (name: string, email: string, extra: Record<string, unknown>
   expectReply: true,
   ...extra,
 });
-// Monday 7 December 2026 is far enough ahead for the rooms and inside their window.
+// The meetings start on the Monday after next: ahead of now, which the mail server needs to send an invitation, and
+// inside the rooms' window. day(n) is n days after that Monday.
+const MONDAY = new Date();
+MONDAY.setUTCDate(MONDAY.getUTCDate() + 14 - ((MONDAY.getUTCDay() + 6) % 7));
+const day = (n: number) => new Date(MONDAY.getTime() + n * 86_400_000).toISOString().slice(0, 10);
+
 const SERIES = {
   "@type": "Event",
   title: "Weekly demo",
-  start: "2026-12-07T14:00:00",
+  start: `${day(0)}T14:00:00`,
   timeZone: "Europe/Istanbul",
   duration: "PT1H",
   recurrenceRule: { "@type": "RecurrenceRule", frequency: "weekly", count: 4 },
@@ -211,8 +216,8 @@ await step("Jane invites Ali, a customer and a room to a weekly meeting with one
             participants: PARTICIPANTS,
             // A moved time carries the whole event, so every calendar shows it in full (see the README).
             recurrenceOverrides: {
-              "2026-12-14T14:00:00": { ...ONE, start: "2026-12-14T16:00:00", participants: PARTICIPANTS },
-              "2026-12-21T14:00:00": { excluded: true },
+              [`${day(7)}T14:00:00`]: { ...ONE, start: `${day(7)}T16:00:00`, participants: PARTICIPANTS },
+              [`${day(14)}T14:00:00`]: { excluded: true },
             },
           },
         },
@@ -223,13 +228,13 @@ await step("Jane invites Ali, a customer and a room to a weekly meeting with one
   demoId = r[0][1].created?.e?.id;
   assert.ok(demoId, JSON.stringify(r[0]));
   const [[, q], [, got]] = await jmap(JANE, [
-    ["CalendarEvent/query", { accountId, filter: { after: "2026-12-01T00:00:00", before: "2027-01-10T00:00:00" }, expandRecurrences: true }, "0"],
+    ["CalendarEvent/query", { accountId, filter: { after: `${day(-6)}T00:00:00`, before: `${day(34)}T00:00:00` }, expandRecurrences: true }, "0"],
     ["CalendarEvent/get", { accountId, "#ids": { resultOf: "0", name: "CalendarEvent/query", path: "/ids" }, properties: ["uid", "utcStart", "utcEnd"] }, "1"],
   ]);
   assert.equal(q.ids.length, 3, "four weeks, one skipped");
   demoUid = got.list[0].uid;
   // Istanbul is UTC+3: 14:00 there is 11:00 UTC, and the moved one 13:00.
-  assert.deepEqual(got.list.map((e: { utcStart: string }) => e.utcStart).sort(), ["2026-12-07T11:00:00Z", "2026-12-14T13:00:00Z", "2026-12-28T11:00:00Z"]);
+  assert.deepEqual(got.list.map((e: { utcStart: string }) => e.utcStart).sort(), [`${day(0)}T11:00:00Z`, `${day(7)}T13:00:00Z`, `${day(21)}T11:00:00Z`]);
 });
 
 await step("Ali finds the invitation in his calendar, with the moved time, and answers; Jane's copy shows his answer", async () => {
@@ -238,14 +243,14 @@ await step("Ali finds the invitation in his calendar, with the moved time, and a
     const [[, q], [, got]] = await jmap(ALI, [
       [
         "CalendarEvent/query",
-        { accountId, filter: { uid: demoUid, after: "2026-12-01T00:00:00", before: "2027-01-10T00:00:00" }, expandRecurrences: true },
+        { accountId, filter: { uid: demoUid, after: `${day(-6)}T00:00:00`, before: `${day(34)}T00:00:00` }, expandRecurrences: true },
         "0",
       ],
       ["CalendarEvent/get", { accountId, "#ids": { resultOf: "0", name: "CalendarEvent/query", path: "/ids" }, properties: ["utcStart", "baseEventId"] }, "1"],
     ]);
     assert.equal(q.ids.length, 3, "not delivered yet");
     assert.ok(
-      got.list.some((e: { utcStart: string }) => e.utcStart === "2026-12-14T13:00:00Z"),
+      got.list.some((e: { utcStart: string }) => e.utcStart === `${day(7)}T13:00:00Z`),
       JSON.stringify(got.list),
     );
     return got.list[0].baseEventId as string;
@@ -293,7 +298,7 @@ await step("a room accepts when it is free, declines a clash, and declines who m
             "@type": "Event",
             title: "Clash",
             calendarIds: { [calendarId]: true },
-            start: "2026-12-07T14:30:00",
+            start: `${day(0)}T14:30:00`,
             timeZone: "Europe/Istanbul",
             duration: "PT1H",
             organizerCalendarAddress: "mailto:ali@example.com",
@@ -303,7 +308,7 @@ await step("a room accepts when it is free, declines a clash, and declines who m
             "@type": "Event",
             title: "Not mine to book",
             calendarIds: { [calendarId]: true },
-            start: "2026-12-08T10:00:00",
+            start: `${day(1)}T10:00:00`,
             timeZone: "Europe/Istanbul",
             duration: "PT1H",
             organizerCalendarAddress: "mailto:ali@example.com",
@@ -322,11 +327,11 @@ await step("a room accepts when it is free, declines a clash, and declines who m
     assert.equal(by[clash.id].lisbon.participationStatus, "declined", "no answer to the clash yet");
     assert.equal(by[atlas.id].atlas.participationStatus, "declined", "no answer from Atlas yet");
   });
-  const rooms = await as(JANE, "/api/v1/rooms?from=2026-12-07T00:00:00Z&to=2026-12-08T00:00:00Z");
+  const rooms = await as(JANE, `/api/v1/rooms?from=${day(0)}T00:00:00Z&to=${day(1)}T00:00:00Z`);
   const lisbon = rooms.rooms.find((x: { address: string }) => x.address === "lisbon@rooms.example.com");
   assert.deepEqual(
     lisbon.bookings.map((b: any) => [b.title, b.start, b.mine]),
-    [["Weekly demo", "2026-12-07T11:00:00Z", true]],
+    [["Weekly demo", `${day(0)}T11:00:00Z`, true]],
   );
   assert.equal(rooms.lastWeek.declined, 2);
 });
@@ -336,12 +341,12 @@ await step("colleagues see when Ali is busy, never what it is", async () => {
     method: "POST",
     body: JSON.stringify({
       people: ["ali@example.com", "lisbon@rooms.example.com", "dana@northwind.test"],
-      from: "2026-12-07T00:00:00Z",
-      to: "2026-12-09T00:00:00Z",
+      from: `${day(0)}T00:00:00Z`,
+      to: `${day(2)}T00:00:00Z`,
     }),
   });
   assert.ok(
-    r.busy["ali@example.com"].some((b: { start: string }) => b.start === "2026-12-07T11:00:00Z"),
+    r.busy["ali@example.com"].some((b: { start: string }) => b.start === `${day(0)}T11:00:00Z`),
     JSON.stringify(r.busy),
   );
   assert.ok(r.busy["lisbon@rooms.example.com"].length >= 1);
@@ -454,7 +459,7 @@ await step("when someone leaves, their meetings are listed and handed over: the 
             "@type": "Event",
             title: "Customer review",
             calendarIds: { [calendarId]: true },
-            start: "2026-12-15T10:00:00",
+            start: `${day(8)}T10:00:00`,
             timeZone: "Europe/Istanbul",
             duration: "PT30M",
             organizerCalendarAddress: "mailto:mark@example.com",
@@ -469,7 +474,7 @@ await step("when someone leaves, their meetings are listed and handed over: the 
   const ali = await accountOf(ALI);
   const reviewInAli = async () => {
     const [[, q], [, got]] = await jmap(ALI, [
-      ["CalendarEvent/query", { accountId: ali, filter: { after: "2026-12-15T00:00:00", before: "2026-12-16T00:00:00" } }, "0"],
+      ["CalendarEvent/query", { accountId: ali, filter: { after: `${day(8)}T00:00:00`, before: `${day(9)}T00:00:00` } }, "0"],
       [
         "CalendarEvent/get",
         { accountId: ali, "#ids": { resultOf: "0", name: "CalendarEvent/query", path: "/ids" }, properties: ["title", "organizerCalendarAddress", "status"] },
