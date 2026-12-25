@@ -2,7 +2,7 @@
 // API. Stalwart's own first start (its host name and first domain) is Mail's (mail/server/stalwart-setup.ts); this
 // step refuses to run before it. Safe to run again: it only sets the account's role and password.
 //
-//   docker compose exec -e STALWART_RECOVERY_ADMIN=admin:<password> calendar node server/stalwart-setup.ts
+//   docker compose exec -e STALWART_RECOVERY_ADMIN=admin:<password> calendar /nodejs/bin/node server/stalwart-setup.ts
 //
 // STALWART_RECOVERY_ADMIN is the same admin:<password> Stalwart is started with.
 import { existsSync, readFileSync } from "node:fs";

@@ -105,7 +105,7 @@ openssl rand -hex 32 > openasy-kek
 printf '%s' "$(openssl rand -hex 24)" > calendar-stalwart-password
 $EDITOR config/calendar.yaml   # your teams and rooms
 docker compose up -d calendar
-docker compose exec -e "$(cat stalwart.env)" calendar node server/stalwart-setup.ts
+docker compose exec -e "$(cat stalwart.env)" calendar /nodejs/bin/node server/stalwart-setup.ts
 docker compose logs calendar | grep 'no owner yet'
 ```
 
